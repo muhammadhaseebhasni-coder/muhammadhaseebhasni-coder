@@ -348,6 +348,26 @@ function applyState(t) {
         m.visible = pj > 0; m.scale.y = Math.max(pj, 0.001);
         if (m.userData.h !== undefined) m.position.y = m.userData.y0 - m.userData.h / 2 * (1 - pj);
       });
+    } else if (a === "cascade") {
+      // children drop into place one after another (books onto shelves, boards into a frame)
+      const kids = it.inner.children, n = kids.length, drop = it.drop || 1.2;
+      kids.forEach((m, j) => {
+        if (!m.userData.p0) m.userData.p0 = m.position.clone();
+        const pj = eo(prog(t, it.at + (j / n) * dur * 0.8, dur * 0.2 + 0.12)), f = m.userData.from || it.from || [0, drop, 0];
+        m.visible = pj > 0; m.position.set(m.userData.p0.x + f[0] * (1 - pj), m.userData.p0.y + f[1] * (1 - pj), m.userData.p0.z + f[2] * (1 - pj));
+      });
+    } else if (a === "popEach") {
+      // each child (a sub-group placed at its own base point) springs up from zero, staggered
+      const kids = it.inner.children, st = it.stagger || 0.1;
+      kids.forEach((m, j) => {
+        const pj = prog(t, it.at + j * st, dur), k = Math.max(eob(pj, 1.2), 0.001);
+        m.visible = pj > 0; m.scale.set(k, k, k);
+      });
+    } else if (a === "none") {
+      // just appears (LED strips, tag-only items)
+    } else if (a === "grow") {
+      const k = Math.max(eob(p, 0.8), 0.001); const c = it.pivot || [0, 0, 0];
+      h.scale.set(k, 1, k); h.position.set(c[0] * (1 - k), 0, c[2] * (1 - k));
     } else {
       const k = Math.max(0.55 + 0.45 * eob(p, 0.9), 0.001); const c = it.pivot || [0, 0, 0];
       h.scale.set(k, k, k); h.position.set(c[0] * (1 - k), c[1] * (1 - k), c[2] * (1 - k));
