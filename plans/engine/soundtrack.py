@@ -205,7 +205,42 @@ def fx_swish():
     return sweep_noise(0.7, 700, 1800, 0.5, lambda u: np.sin(np.pi * u) ** 2) * 0.22
 
 
+def fx_airbed(d=3.5):
+    t = tt(d)
+    x = butter(noise(d), "band", (120, 900)) * 0.12 + butter(noise(d), "high", 3000) * 0.02
+    return x * np.minimum(t / 0.4, 1) * np.minimum((d - t) / 0.6, 1)
+
+
+def fx_clink(pitch=1.0):
+    t = tt(0.8)
+    return sum(a * np.sin(2 * np.pi * f * pitch * t + rng.random()) * np.exp(-t * dec) for f, a, dec in ((1870, 1, 9), (2930, 0.6, 12), (4410, 0.4, 16), (6020, 0.25, 22))) * 0.18
+
+
+def fx_chain(d=0.8):
+    out = np.zeros(int((d + 0.8) * SR))
+    for k in range(9):
+        o = (k / 9) ** 1.4 * d
+        c = fx_clink(0.8 + rng.random() * 0.7) * (1 - k / 10) * 0.6
+        i = int(o * SR); out[i : i + len(c)] += c[: len(out) - i]
+    return out
+
+
+def fx_rustle(d=0.6):
+    return sweep_noise(d, 2500, 5000, 0.4, lambda u: np.sin(np.pi * u) ** 2 * (0.6 + 0.4 * np.sin(u * 60) ** 2)) * 0.25
+
+
+def fx_beads():
+    out = np.zeros(int(0.9 * SR))
+    for k in range(14):
+        t = tt(0.05); f = 2600 + rng.random() * 2400
+        c = (np.sin(2 * np.pi * f * t) * np.exp(-t * 120) + butter(noise(0.05), "high", 4000) * np.exp(-t * 300) * 0.4) * 0.25
+        i = int((k * 0.035 + rng.random() * 0.02) * SR); out[i : i + len(c)] += c
+    return out
+
+
 SFX = {
+    "airbed": lambda e: fx_airbed(*(e or [])), "clink": lambda e: fx_clink(*(e or [])), "chain": lambda e: fx_chain(*(e or [])),
+    "rustle": lambda e: fx_rustle(*(e or [])), "beads": lambda e: fx_beads(),
     "whoosh": lambda e: fx_whoosh(*(e or [])),
     "revwhoosh": lambda e: fx_whoosh((e or [0.55])[0], 400, 5000, rising=True),
     "impact": lambda e: fx_impact(), "riser": lambda e: fx_riser(*(e or [])), "knock": lambda e: fx_knock(*(e or [])),
@@ -355,6 +390,127 @@ def build_music(cfg, N):
     return reverb(music, 1.6, 0.16, 3.0)
 
 
+# ---------------- cinematic / eastern style (daf, oud-like pluck, strings, soft choir) ----------------
+def dum():
+    t = tt(0.5)
+    f = 62 + 40 * np.exp(-t * 18)
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7) + butter(noise(0.5), "low", 380) * np.exp(-t * 25) * 0.5) * 0.8
+
+
+def tak(jingle=False):
+    t = tt(0.3)
+    s = butter(noise(0.3), "band", (1800, 5200)) * np.exp(-t * 60) * 0.5 + np.sin(2 * np.pi * 610 * t) * np.exp(-t * 45) * 0.25
+    if jingle:
+        s += butter(noise(0.3), "high", 6500) * np.exp(-t * 14) * 0.22
+    return s * 0.7
+
+
+def oud(f, d=0.9, bright=1.0):
+    t = tt(d)
+    bend = 1 + 0.012 * np.exp(-t * 45)
+    ph = 2 * np.pi * np.cumsum(f * bend) / SR
+    s = sum((1 / k ** 1.05) * np.sin(k * ph + rng.random()) * np.exp(-t * (5 + k * 3.2 / bright)) for k in range(1, 11))
+    s += butter(noise(d), "band", (1500, 4000)) * np.exp(-t * 200) * 0.15
+    return s * np.minimum(t / 0.002, 1) * 0.3
+
+
+def strings(chord, d, cutoff, octave=0):
+    t = tt(d)
+    s = np.zeros_like(t)
+    vib = 1 + 0.003 * np.sin(2 * np.pi * 5.2 * t)
+    for n in chord[1:]:
+        for cents in (-7, 0, 7):
+            f = midi(n + octave) * 2 ** (cents / 1200)
+            s += 2 * ((np.cumsum(f * vib) / SR + rng.random()) % 1) - 1
+    s = butter(s, "low", cutoff)
+    env = np.minimum(t / 0.7, 1) * np.minimum(np.maximum(d - t, 0) / 0.6, 1)
+    return s * env * 0.05
+
+
+def choir(chord, d):
+    t = tt(d)
+    s = np.zeros_like(t)
+    for n in chord[1:]:
+        for cents in (-10, 0, 10):
+            s += 2 * ((t * midi(n) * 2 ** (cents / 1200) + rng.random()) % 1) - 1
+    s = butter(s, "band", (550, 900)) * 0.8 + butter(s, "band", (1050, 1400)) * 0.5
+    env = np.minimum(t / 1.0, 1) * np.minimum(np.maximum(d - t, 0) / 0.8, 1)
+    return s * env * 0.05
+
+
+def build_cinematic(cfg, N):
+    music = np.zeros((2, N))
+    beat = 60.0 / cfg["bpm"]
+    grid, prog, secs = cfg["grid"], cfg["progression"], cfg["sections"]
+    mel = cfg.get("melody", [])
+    D_, T_, TJ = dum(), tak(), tak(True)
+    kind_at = lambda t: next((k for k, a, b in secs if a <= t < b), None)
+    # intro drone
+    for k, a, b in secs:
+        if k == "intro":
+            ch = prog[0]
+            d = b - a + 0.5
+            tq = tt(d)
+            drone = (np.sin(2 * np.pi * midi(ch[0]) * tq) + 0.5 * np.sin(2 * np.pi * midi(ch[0] + 7) * tq)) * 0.12
+            place(music, drone * np.minimum(tq / 1.0, 1) * np.minimum((d - tq) / 0.5, 1), a, 1.0)
+            place(music, strings(ch, d, 600, -12), a, 1.4)
+            for j, n in enumerate([74, 75, 78, 74]):
+                place(music, butter(oud(midi(n - 12), 1.4, 0.7), "low", 2500), a + 0.4 + j * 0.75, 0.7, -0.2)
+    nb = int((cfg["duration"] - grid) / beat) + 2
+    outro = next((s for s in secs if s[0] == "outro"), None)
+    for i in range(nb):
+        tb = grid + i * beat
+        k = kind_at(tb)
+        if k in (None, "intro", "break"):
+            continue
+        bar, pos = divmod(i, 4)
+        ch = prog[bar % len(prog)]
+        fade = 1.0 if k != "outro" else max(0.0, 1 - (tb - outro[1]) / (outro[2] - outro[1]))
+        big = k == "full"
+        # percussion: dum . tak dum | tak tak
+        if k in ("groove", "full") or (k == "build" and pos == 0):
+            if pos in (0, 2):
+                place(music, D_, tb, (1.0 if big else 0.85) * fade)
+                place(music, bass_note(midi(ch[0]), beat * 0.9), tb, 0.5 * fade)
+            if k != "build":
+                if pos == 1: place(music, TJ if big else T_, tb + beat / 2, 0.6, 0.2)
+                if pos == 3: place(music, T_, tb, 0.55, -0.2); place(music, TJ if big else T_, tb + beat / 2, 0.5, 0.2)
+                if big: place(music, hat(), tb + beat / 4, 0.25, 0.4); place(music, hat(), tb + 3 * beat / 4, 0.25, -0.4)
+        if k == "outro" and pos == 0 and fade > 0.4:
+            place(music, D_, tb, 0.5 * fade)
+        # strings (+ choir in the big section) once per bar
+        if pos == 0:
+            place(music, strings(ch, beat * 4 + 0.6, 3200 if big else 1900), tb, 1.5 * max(fade, 0.4))
+            if big or k == "outro":
+                place(music, choir(ch, beat * 4 + 0.8), tb, 1.3 * max(fade, 0.4))
+        # oud melody on 8ths
+        if mel and k in ("build", "groove", "full", "outro"):
+            line = mel[bar % len(mel)]
+            for h in range(2):
+                n = line[pos * 2 + h]
+                if n is None:
+                    continue
+                n = n + (0 if big else -12)
+                place(music, oud(midi(n), 0.9, 1.3 if big else 1.0), tb + h * beat / 2, (0.55 if big else 0.5) * fade, -0.25 + 0.5 * ((pos * 2 + h) % 2))
+                if big:
+                    place(music, oud(midi(n - 12), 0.9, 0.9), tb + h * beat / 2, 0.3, 0.3)
+    last = cfg.get("final_chord")
+    if last:
+        a, ch = last
+        place(music, strings(ch, cfg["duration"] - a, 2000), a, 2.0)
+        place(music, choir(ch, cfg["duration"] - a), a, 1.6)
+        for j, n in enumerate(ch[1:]):
+            place(music, oud(midi(n), 2.5, 0.8), a + j * 0.08, 0.6)
+        place(music, dum(), a, 0.8)
+    for k, a, b in secs:
+        if k in ("full", "build"):
+            place(music, crash(), a, 0.45)
+        if k == "break":
+            i0, i1 = int(a * SR), int(b * SR)
+            music[:, i0:i1] *= np.exp(-np.arange(i1 - i0) / (0.1 * SR))
+    return reverb(music, 2.4, 0.26, 2.2)
+
+
 def main():
     folder = sys.argv[1]
     cfg = json.load(open(os.path.join(folder, "sound.json")))
@@ -367,7 +523,7 @@ def main():
     voice[i0 : i0 + len(v)] = v[: N - i0]
     vrms = np.sqrt(np.mean(v[np.abs(v) > 0.02] ** 2))
 
-    music = build_music(cfg, N)
+    music = build_cinematic(cfg, N) if cfg.get("style") == "cinematic" else build_music(cfg, N)
     mrms = np.sqrt(np.mean(music ** 2)) + 1e-9
     music *= vrms / mrms * 10 ** (cfg.get("musicDb", -13) / 20)
 

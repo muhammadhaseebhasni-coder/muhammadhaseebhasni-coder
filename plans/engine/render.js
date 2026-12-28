@@ -19,11 +19,18 @@ const FPS = 30;
   const tpl = fs.readFileSync(path.join(__dirname, isCorner ? "corner.html" : is3d ? "3d.html" : "plan.html"), "utf8");
   const html = tpl.replace("/*THREE*/", () => fs.readFileSync(path.join(__dirname, "vendor", "three.min.js"), "utf8"))
     .replace(isCorner ? "/*DESIGN*/" : "/*PLAN*/", () => fs.readFileSync(path.join(dir, isCorner ? "corner.js" : "plan.js"), "utf8"));
+  // web fonts in engine/vendor/fonts are embedded so canvases and overlays can use them (family = file name without extension)
+  const fontDir = path.join(__dirname, "vendor", "fonts");
+  const faces = fs.existsSync(fontDir) ? fs.readdirSync(fontDir).filter(f => /\.(ttf|otf|woff2?)$/.test(f)) : [];
+  const fontCss = faces.map(f => `@font-face{font-family:"${path.parse(f).name}";src:url(data:font/${path.extname(f).slice(1)};base64,${fs.readFileSync(path.join(fontDir, f)).toString("base64")});}`).join("\n");
+  const families = faces.map(f => path.parse(f).name);
+  const page_html = html.replace("</head>", () => `<style>${fontCss}</style></head>`);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   page.on("pageerror", e => console.error("page error:", e.message));
-  await page.setContent(html, { waitUntil: "load" });
-  await page.evaluate(() => document.fonts.ready);
+  await page.setContent(page_html, { waitUntil: "load" });
+  await page.evaluate(async fams => { for (const f of fams) await document.fonts.load(`40px "${f}"`, "abc ابج"); await document.fonts.ready;
+    if (window.REFRESH_TEXT) window.REFRESH_TEXT(); }, families);
   if (process.argv.includes("--check")) {
     const res = await page.evaluate(() => window.CHECK ? window.CHECK() : ["no checker for this mode"]);
     console.log(res.length ? "OVERLAPS:\n" + res.join("\n") : "No overlaps found.");
@@ -32,6 +39,22 @@ const FPS = 30;
   const duration = await page.evaluate(() => window.DURATION);
   const stills = await page.evaluate(() => window.STILLS);
 
+  // --frames A-B renders only that frame range into <dir>/_part-A.mp4 (for parallel renders; join with ffmpeg concat)
+  const fr = process.argv.find(a => a.startsWith("--frames="));
+  if (fr) {
+    const [A, B] = fr.slice(9).split("-").map(Number);
+    const part = path.join(dir, `_part-${String(A).padStart(5, "0")}.mp4`);
+    const fp = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-",
+      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", part], { stdio: ["pipe", "inherit", "inherit"] });
+    for (let f = A; f < Math.min(B, Math.round(duration * FPS)); f++) {
+      await page.evaluate(t => window.render(t), f / FPS);
+      const buf = await page.screenshot({ type: "png" });
+      if (!fp.stdin.write(buf)) await once(fp.stdin, "drain");
+      if ((f - A) % 100 === 0) console.log(`part ${A}: frame ${f}/${B}`, new Date().toISOString().slice(11, 19));
+    }
+    fp.stdin.end(); await once(fp, "close"); await browser.close();
+    console.log("part done:", part); return;
+  }
   for (const s of stills) {
     await page.evaluate(t => window.render(t), s.t);
     await page.screenshot({ path: path.join(dir, s.name) });

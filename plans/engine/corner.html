@@ -52,6 +52,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#1a1d24");
 const camera = new THREE.PerspectiveCamera(42, 1080 / 1920, 0.2, 200);
+let nightK = 0;
 
 // image-based lighting from a simple procedural "room" (soft ceiling panels + warm window) -> realistic ambient & reflections
 (function buildEnvironment() {
@@ -107,8 +108,13 @@ function woodCanvas(g, w, h, base, dark, light) {
 const materials = new Set();
 function track(m) { materials.add(m); return m; }
 const matCache = {};
+const textTexs = [];
 const H = {
-  rand, canvasTex, curObj: "",
+  rand, canvasTex, curObj: "", track,
+  // custom material that glows at night: emissive goes from `day` to `night` intensity (also dimmed env light at night)
+  nightMat(m, day, night) { m.userData = Object.assign(m.userData || {}, { day, night }); H.emissives.push(m); return track(m); },
+  // like canvasTex, but redrawn after the web fonts load (for calligraphy / text drawn on canvas)
+  textTex(w, h, draw, repeat) { const tx = canvasTex(w, h, draw, repeat); textTexs.push({ tx, draw, w, h }); return tx; },
   mat(c, extra) { const k = c + JSON.stringify(extra || {}); return matCache[k] || (matCache[k] = track(new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6 }, extra || {})))); },
   phys(c, extra) { const k = "p" + c + JSON.stringify(extra || {}); return matCache[k] || (matCache[k] = track(new THREE.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.5 }, extra || {})))); },
   // wood: texture tiles every `tile` feet (rbox UVs are in feet); `boxTile` for plain boxes (UV 0..1 per face)
@@ -338,6 +344,7 @@ function applyState(t) {
     if (it.beforeOnly) { h.visible = p < 1; const k = Math.max(1 - eo(p), 0.001); h.scale.set(k, k, k); continue; }
     h.visible = p > 0; if (!h.visible) continue;
     h.position.set(0, 0, 0); h.scale.set(1, 1, 1);
+    if (it.animate) { it.animate(t, p, h, it.inner); continue; }
     const a = it.anim || "pop";
     if (a === "drop") h.position.y = (1 - eo(p)) * 2.5;
     else if (a === "slide") { const f = it.from || [4, 0, 0], k = 1 - eo(p); h.position.set(f[0] * k, f[1] * k, f[2] * k); }
@@ -373,7 +380,7 @@ function applyState(t) {
       h.scale.set(k, k, k); h.position.set(c[0] * (1 - k), c[1] * (1 - k), c[2] * (1 - k));
     }
   }
-  const n = D.night ? eo(prog(t, D.night[0], D.night[1])) : 0;
+  const n = D.night ? eo(prog(t, D.night[0], D.night[1])) : 0; nightK = n;
   hemi.intensity = lerp(0.35, 0.05, n); sun.intensity = lerp(1.6, 0.0, n);
   const envI = lerp(1.0, 0.12, n); materials.forEach(m => { if ("envMapIntensity" in m) m.envMapIntensity = envI; });
   H.glows.forEach(s => s.material.opacity = n * s.userData.strength);
@@ -399,6 +406,7 @@ function checkOverlaps(tol = 0.012) {
   return [...new Set(out)];
 }
 window.CHECK = checkOverlaps;
+window.REFRESH_TEXT = () => textTexs.forEach(({ tx, draw, w, h }) => { const g = tx.image.getContext("2d"); g.clearRect(0, 0, w, h); draw(g, w, h); tx.needsUpdate = true; });
 
 // ---------- camera (cubic Hermite through keys: [t, az, el, r, tx, ty, tz, rest?]) ----------
 function camState(t) {
@@ -423,6 +431,12 @@ ov.innerHTML = `<div class="vig"></div><div class="banner"></div><div class="tit
   <div class="side" id="sa" style="right:50px;background:#FBBF24;color:#0B1220">AFTER</div>
   <div class="foot">${D.footer || ""}</div>
   <div class="end" id="end"><div class="l1">${D.endLine1 || ""}</div><div class="l2">${D.endLine2 || ""}</div><div class="btn">${D.button || "FOLLOW FOR MORE"}</div></div>`;
+// designs can restyle / extend the overlay (cinematic titles, captions, grading ...)
+if (D.css) { const st = document.createElement("style"); st.textContent = D.css; document.head.appendChild(st); }
+if (D.overlay) ov.insertAdjacentHTML("beforeend", D.overlay);
+const API = { THREE, scene, camera, renderer, canvas: renderer.domElement, ov, clamp, prog, eo, eio, eob, lerp,
+  night: () => nightK, project(p) { tmpP.set(p[0], p[1], p[2]).project(camera); return [(tmpP.x + 1) / 2 * 1080, (1 - tmpP.y) / 2 * 1920]; } };
+const tmpP = new THREE.Vector3();
 const tagEls = items.filter(it => it.tag).map(it => {
   const el = document.createElement("div"); el.className = "tag";
   el.innerHTML = it.tag.text + (it.tag.size ? `<small>${it.tag.size}</small>` : "");
@@ -447,7 +461,9 @@ function render(t) {
   const [az, el, r, tx, ty, tz] = camState(t);
   const A = az * Math.PI / 180, E = el * Math.PI / 180;
   camera.position.set(tx + r * Math.cos(E) * Math.sin(A), ty + r * Math.sin(E), tz + r * Math.cos(E) * Math.cos(A));
-  camera.lookAt(tx, ty, tz); camera.updateMatrixWorld();
+  camera.lookAt(tx, ty, tz);
+  if (D.camHook) D.camHook(t, camera, API);   // roll, focal length changes ...
+  camera.updateMatrixWorld();
 
   const sx = sliderX(t);
   applyState(t);
@@ -481,6 +497,7 @@ function render(t) {
 
   const ep = D.end ? eo(prog(t, D.end, 0.6)) : 0;
   endEl.style.opacity = ep; endEl.style.transform = `translateY(${(1 - ep) * 80}px)`;
+  if (D.onFrame) D.onFrame(t, API);
 }
 window.render = render; window.DURATION = D.duration; window.STILLS = D.stills || [];
 render(0);
