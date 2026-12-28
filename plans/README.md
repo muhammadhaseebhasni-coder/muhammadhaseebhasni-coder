@@ -50,3 +50,18 @@ Add `--check` to list any items that intersect each other or go into a wall/floo
    Amiri, Cinzel — SIL Open Font License, see the OFL files) are embedded automatically and usable by name.
 
 Plans are concept layouts only. Get final drawings checked by a licensed architect against local bylaws.
+
+### Real textures and 3D models (Poly Haven, CC0)
+
+The corner engine can use real photo-scanned textures and 3D models from [Poly Haven](https://polyhaven.com) (all CC0 / public domain).
+
+- List them in the design: `assets: { textures: ["herringbone_parquet:2k"], models: ["potted_plant_02"] }`.
+  `render.js` downloads anything missing with `engine/assets.py` into `engine/vendor/assets/` (git-ignored) and serves it to the page.
+- `H.wood(...)` and `H.fabric(...)` automatically use real oak / walnut veneer and linen (tinted to the colour you pass);
+  pass `tex: "american_walnut_veneer"` to pick another wood, or `canvas: true` for the old drawn texture.
+- `H.pbr(name, { color, tile, roughness, clearcoat, noMap, normal })` makes a material from any downloaded texture
+  (`tile` = feet per repeat; UVs are projected in world space so the scale is the same on every box).
+- `H.model(group, name, x, y, z, { height, rotY })` places a model with its base at (x, y, z), scaled to `height` feet.
+- Room: `room: { floorTex, floorTile, floorColor, wallTex }` (walls default to a plaster normal map in the paint colour).
+- Quick look without a full render: `node plans/engine/render.js plans/<folder> --preview=/tmp/pv:5,12.5,30`.
+- Faster renders: `--frames=A-B` renders a frame range to `_part-A.mp4`; run 4 at once and join with `ffmpeg -f concat`.

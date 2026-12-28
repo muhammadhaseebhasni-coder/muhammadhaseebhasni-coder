@@ -5,7 +5,7 @@
 (function () {
   const OAK_V = () => H.wood("#C8A27A", { tile: 3, clearcoat: 0.35, rot: Math.PI / 2 });
   const OAK_Z = () => H.wood("#C8A27A", { tile: 3, clearcoat: 0.35, rot: Math.PI / 2 });
-  const WALNUT = () => H.wood("#6B4426", { tile: 2, clearcoat: 0.4, dark: "#3a2414", light: "#8a5a35" });
+  const WALNUT = () => H.wood("#6B4426", { tile: 2, clearcoat: 0.4, dark: "#3a2414", light: "#8a5a35", tex: "american_walnut_veneer" });
   const BRASS = () => H.mat("#D4AF37", { metalness: 1, roughness: 0.26 });
   const CERAMIC = c => H.phys(c, { roughness: 0.3, clearcoat: 0.5 });
   const GOLD = "#ffcf8a";
@@ -212,7 +212,8 @@
   let grainCtx = null, capEls = null;
 
   window.CORNER = {
-    room: { wall: "#E4DED3", height: 15, floorDraw: herringbone, floorRepeat: 1.0 },
+    room: { wall: "#E4DED3", height: 15, floorDraw: herringbone, floorRepeat: 1.0, floorTex: "herringbone_parquet", floorTile: 6, floorColor: "#7d5535" },
+    assets: { textures: ["herringbone_parquet:2k", "quatrefoil_jacquard_fabric:1k"], models: ["potted_plant_02", "brass_vase_01", "brass_diya_lantern"] },
     title: "", subtitle: "", footer: "Concept 3D design · Check your room size before buying",
     endLine1: "NAMAZ CORNER",
     endLine2: "اگلا کونا کون سا بناؤں؟",
@@ -491,7 +492,8 @@
           for (let i = 0; i < 9; i++) { const a = i * 2.4; H.sph(d, Math.cos(a) * 0.1 * (i % 3) / 2, 0.18, Math.sin(a) * 0.1 * (i % 3) / 2, 0.06, H.phys("#4a2412", { roughness: 0.35, clearcoat: 0.6 }), [1, 0.7, 1.6]); } }
         obj("duabooks"); H.books(g, "z", 0.6, 1.85, 5.72, 0.08, 0.62, 0.78, ["#1d4a3a", "#7b1e2b", "#e9d7a8", "#2b3a55", "#c9a24a", "#3f2a1d", "#1f5c4a"]);
         obj("bookend2"); H.box(g, 0.1, 0.55, 5.72, 6.2, 1.9, 1.94, BRASS());
-        obj("dome"); { const d = grp(g, 0.42, 5.72, 2.45); H.cyl(d, 0, 0, 0, 0.17, 0.2, BRASS()); H.sph(d, 0, 0.2, 0, 0.17, BRASS(), [1, 1.15, 1]); H.cyl(d, 0, 0.38, 0, 0.012, 0.14, BRASS()); H.sph(d, 0, 0.54, 0, 0.025, BRASS()); }
+        obj("dome"); H.model(g, "brass_diya_lantern", 0.45, 5.72, 2.45, { height: 0.62 });
+        obj("vase"); H.model(g, "brass_vase_01", 0.5, 7.98, 1.7, { height: 0.9 });
       } },
 
       // ---- 8a. Persian carpet (rolls out across the floor) ----
@@ -514,7 +516,7 @@
       // ---- 9. floor gaddi + bolster ----
       { id: "gaddi", at: 20.15, dur: 0.6, anim: "drop", tag: { text: "GADDI", pos: [1.25, 1.15, 4.05], hold: 1.3 }, build(g) {
         obj("gaddi");
-        H.rbox(g, 0.48, 2.0, 0, 0.42, 3.15, 4.95, H.fabric("#C8A35E"), 0.16);
+        H.rbox(g, 0.48, 2.0, 0, 0.42, 3.15, 4.95, H.pbr("quatrefoil_jacquard_fabric", { color: "#B98B45", noMap: true, tile: 1.4, roughness: 0.9, sheen: 0.5, sheenColor: "#e8c98a", normal: 1.2 }) || H.fabric("#C8A35E"), 0.16);
         [[0.86, 3.6], [1.62, 3.6], [0.86, 4.5], [1.62, 4.5], [1.24, 4.05]].forEach(([x, z]) => H.sph(g, x, 0.41, z, 0.03, H.fabric("#8f6f35")));
         H.cyl(g, 0.24, 0.2, 4.05, 0.2, 1.7, H.fabric("#7b1e2b"), { axis: "z" });
         [3.19, 4.91].forEach(z => H.cyl(g, 0.24, 0.2, z, 0.12, 0.02, BRASS(), { axis: "z" }));
@@ -576,9 +578,9 @@
         h.rotation.set(0, 0, a); h.position.set(P[0] - (P[0] * c - P[1] * s), P[1] - (P[0] * s + P[1] * c) + drop, 0);
       } },
       // ---- 12. green plant ----
-      { id: "plant", at: 26.0, dur: 0.6, anim: "popEach", tag: { text: "GREEN PLANT", pos: [6.45, 4.6, 0.9], hold: 1.2 }, build(g) {
-        obj("plant"); H.pottedPlant(grp(g, 6.45, 0, 0.9), 0, 0, 0, { potR: 0.42, potH: 1.1, pot: "#b9684a", spread: 0.75, height: 2.8, leaves: 46, leafSize: 0.42 });
-        H.contact(g, 6.45, 0.9, 1.4, 1.4, 0.45);
+      { id: "plant", at: 26.0, dur: 0.6, anim: "popEach", tag: { text: "GREEN PLANT", pos: [6.6, 3.9, 1.45], hold: 1.2 }, build(g) {
+        obj("plant"); this.pl = H.model(g, "potted_plant_02", 7.0, 0, 1.5, { height: 3.1 });
+        H.contact(g, 7.0, 1.5, 1.6, 1.6, 0.45, 0.025);
       } }
     ]
   };

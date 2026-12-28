@@ -109,8 +109,70 @@ const materials = new Set();
 function track(m) { materials.add(m); return m; }
 const matCache = {};
 const textTexs = [];
+// world-space box-projected UVs (feet / tile), so real textures keep the same scale on every face and every size of box
+function worldUV(mesh, tile, swap) {
+  const g = mesh.geometry.clone(), p = g.attributes.position, n = g.attributes.normal; if (!n) return;
+  const uv = new Float32Array(p.count * 2), o = mesh.position;
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)), X = p.getX(i) + o.x, Y = p.getY(i) + o.y, Z = p.getZ(i) + o.z;
+    let u, v; if (ax >= ay && ax >= az) { u = Z; v = Y; } else if (ay >= az) { u = X; v = Z; } else { u = X; v = Y; }
+    if (swap) [u, v] = [v, u];
+    uv[i * 2] = u / tile; uv[i * 2 + 1] = v / tile;
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); mesh.geometry = g;
+}
+const ASSET_URL = "https://assets.local/";
 const H = {
   rand, canvasTex, curObj: "", track,
+  // ---- real CC0 assets from Poly Haven (downloaded by engine/assets.py, served by render.js) ----
+  tex: {}, models: {},
+  defaultAssets: ["tex:oak_veneer_01:2k", "tex:american_walnut_veneer:2k", "tex:rough_linen:1k", "tex:plastered_wall:2k"],
+  assetList(D) { const a = (D && D.assets) || {}; return [...H.defaultAssets, ...(a.textures || []).map(n => "tex:" + n), ...(a.models || []).map(n => "model:" + n)]; },
+  async preload(list) {
+    const tl = new THREE.TextureLoader(), gl = new THREE.GLTFLoader(), jobs = [];
+    for (const a of list) {
+      const [kind, name] = a.split(":");
+      if (kind === "tex") {
+        H.tex[name] = H.tex[name] || {};
+        for (const k of ["diff", "nor_gl", "rough"]) jobs.push(tl.loadAsync(`${ASSET_URL}textures/${name}/${name}_${k}.jpg`).then(t => {
+          t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (k === "diff") t.encoding = THREE.sRGBEncoding;
+          H.tex[name][k] = t;
+          if (k === "diff") { const c = document.createElement("canvas"); c.width = c.height = 8; const g = c.getContext("2d"); g.drawImage(t.image, 0, 0, 8, 8);
+            const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+            H.tex[name].mean = new THREE.Color().setStyle(`rgb(${Math.round(r / 64)},${Math.round(gg / 64)},${Math.round(b / 64)})`); }
+        }).catch(() => console.warn("missing texture", name, k)));
+      } else if (kind === "model") {
+        jobs.push(gl.loadAsync(`${ASSET_URL}models/${name}/${name}.gltf`).then(g => { H.models[name] = g.scene; }).catch(e => console.warn("missing model", name, e.message)));
+      }
+    }
+    await Promise.all(jobs);
+  },
+  // physically based material from a real texture; `color` tints it (keeps the grain, shifts the average colour to `color`)
+  pbr(name, o = {}) {
+    const T = H.tex[name]; if (!T || !T.diff) return null;
+    const k = "pbr" + name + JSON.stringify(o); if (matCache[k]) return matCache[k];
+    const col = new THREE.Color(o.color || "#ffffff");
+    if (o.color && !o.noMap && T.mean) { col.r /= Math.max(T.mean.r, 0.01); col.g /= Math.max(T.mean.g, 0.01); col.b /= Math.max(T.mean.b, 0.01); }
+    const m = new THREE.MeshPhysicalMaterial({ map: o.noMap ? null : T.diff, normalMap: T.nor_gl || null, roughnessMap: T.rough || null, color: col,
+      roughness: o.roughness ?? 1, metalness: o.metalness || 0, clearcoat: o.clearcoat || 0, clearcoatRoughness: o.clearcoatRoughness ?? 0.35,
+      sheen: o.sheen || 0, sheenRoughness: 0.8, sheenColor: new THREE.Color(o.sheenColor || "#777777") });
+    m.normalScale.set(o.normal ?? 1, o.normal ?? 1);
+    m.userData.tile = o.tile || 3; m.userData.uvSwap = !!o.swap;
+    return (matCache[k] = track(m));
+  },
+  // a real 3D model, base on (x, y, z); size by `height` (feet) or `scale` (1 = real size), turned by `rotY`
+  model(g, name, x, y, z, o = {}) {
+    const src = H.models[name]; if (!src) { console.warn("missing model", name); return null; }
+    const m = src.clone(true), holder = new THREE.Group();
+    let s = (o.scale || 1) * 3.28084;
+    const b0 = new THREE.Box3().setFromObject(src);
+    if (o.height) s = o.height / (b0.max.y - b0.min.y);
+    m.scale.setScalar(s); m.position.set(-(b0.min.x + b0.max.x) / 2 * s, -b0.min.y * s, -(b0.min.z + b0.max.z) / 2 * s);
+    holder.add(m); holder.position.set(x, y, z); holder.rotation.y = o.rotY || 0;
+    m.traverse(c => { if (c.isMesh) { H.mark(c, o); (Array.isArray(c.material) ? c.material : [c.material]).forEach(mt => {
+      track(mt); if (o.tint) mt.color.set(o.tint); if (o.roughness !== undefined) mt.roughness = o.roughness; if (o.metalness !== undefined) mt.metalness = o.metalness; }); } });
+    g.add(holder); return holder;
+  },
   // custom material that glows at night: emissive goes from `day` to `night` intensity (also dimmed env light at night)
   nightMat(m, day, night) { m.userData = Object.assign(m.userData || {}, { day, night }); H.emissives.push(m); return track(m); },
   // like canvasTex, but redrawn after the web fonts load (for calligraphy / text drawn on canvas)
@@ -119,6 +181,8 @@ const H = {
   phys(c, extra) { const k = "p" + c + JSON.stringify(extra || {}); return matCache[k] || (matCache[k] = track(new THREE.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.5 }, extra || {})))); },
   // wood: texture tiles every `tile` feet (rbox UVs are in feet); `boxTile` for plain boxes (UV 0..1 per face)
   wood(base = "#C8A274", opts = {}) {
+    const real = H.pbr(opts.tex || "oak_veneer_01", { color: base, tile: opts.realTile || 2.5, swap: !opts.rot, roughness: Math.min(1, (opts.roughness || 0.5) * 1.6), clearcoat: opts.clearcoat ?? 0.15, normal: 0.6 });
+    if (real && !opts.canvas) return real;
     const k = "wood" + base + JSON.stringify(opts);
     if (matCache[k]) return matCache[k];
     const dark = opts.dark || "#6e4724", light = opts.light || "#e6c79c";
@@ -132,13 +196,18 @@ const H = {
     return (matCache[k] = track(m));
   },
   fabric(c) {
+    const real = H.pbr("rough_linen", { color: c, tile: 0.9, roughness: 1, sheen: 0.35, normal: 0.8 });
+    if (real) return real;
     const k = "fab" + c; if (matCache[k]) return matCache[k];
     const bump = canvasTex(256, 256, (g, w) => { g.fillStyle = "#808080"; g.fillRect(0, 0, w, w); for (let y = 0; y < w; y += 4) for (let x = 0; x < w; x += 4) { const v = 100 + ((x + y) / 4 % 2) * 60 + rand() * 30; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 3, 3); } }, [6, 6], false);
     return (matCache[k] = track(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.95, bumpMap: bump, bumpScale: 0.01, sheen: 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color("#777777") })));
   },
   glows: [], lights: [], emissives: [],
 
-  mark(mesh, o) { mesh.castShadow = !(o && o.cast === false); mesh.receiveShadow = true; mesh.userData.obj = (o && o.obj) || H.curObj; if (o && o.noCheck) mesh.userData.noCheck = true; return mesh; },
+  mark(mesh, o) {
+    const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (mesh.geometry && ms.every(m => m && m.userData && m.userData.tile)) worldUV(mesh, ms[0].userData.tile, ms[0].userData.uvSwap);
+    mesh.castShadow = !(o && o.cast === false); mesh.receiveShadow = true; mesh.userData.obj = (o && o.obj) || H.curObj; if (o && o.noCheck) mesh.userData.noCheck = true; return mesh; },
   box(g, x1, x2, y1, y2, z1, z2, m, o) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(x2 - x1, 0.004), Math.max(y2 - y1, 0.004), Math.max(z2 - z1, 0.004)), m);
     mesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
@@ -287,7 +356,9 @@ const H = {
 </script>
 <script>/*DESIGN*/</script>
 <script>
+window.START = async () => {
 const D = window.CORNER;
+await H.preload(H.assetList(D));
 const ROOM = Object.assign({ wall: "#ECE7E0", size: 16, height: 11 }, D.room || {});
 
 // ---------- room ----------
@@ -311,10 +382,12 @@ const floorC = document.createElement("canvas"); floorC.width = floorC.height = 
 const FREP = ROOM.floorRepeat || 2.4;
 const floorMap = new THREE.CanvasTexture(floorC); floorMap.encoding = THREE.sRGBEncoding; floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping; floorMap.repeat.set(FREP, FREP); floorMap.anisotropy = 8;
 const floorBump = new THREE.CanvasTexture(floorC); floorBump.wrapS = floorBump.wrapT = THREE.RepeatWrapping; floorBump.repeat.set(FREP, FREP);
-const floorMat = track(new THREE.MeshPhysicalMaterial({ map: floorMap, bumpMap: floorBump, bumpScale: 0.003, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.3 }));
+const floorMat = (ROOM.floorTex && H.pbr(ROOM.floorTex, { color: ROOM.floorColor, tile: ROOM.floorTile || 6, roughness: 0.8, clearcoat: 0.3, clearcoatRoughness: 0.25, normal: 0.7 }))
+  || track(new THREE.MeshPhysicalMaterial({ map: floorMap, bumpMap: floorBump, bumpScale: 0.003, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.3 }));
 H.box(room, -0.4, ROOM.size, -0.2, 0, -0.4, ROOM.size, floorMat, { cast: false, noCheck: true });
 const plaster = noiseTex(512, "#808080", 70, 9000); plaster.repeat.set(3, 3);
-const wallMat = track(new THREE.MeshStandardMaterial({ color: ROOM.wall, roughness: 0.92, bumpMap: plaster, bumpScale: 0.004 }));
+const wallMat = H.pbr(ROOM.wallTex || "plastered_wall", { color: ROOM.wall, noMap: true, tile: 6, roughness: 1, normal: 0.35 })
+  || track(new THREE.MeshStandardMaterial({ color: ROOM.wall, roughness: 0.92, bumpMap: plaster, bumpScale: 0.004 }));
 H.box(room, -0.4, ROOM.size, 0, ROOM.height, -0.4, 0, wallMat, { cast: false, noCheck: true });
 H.box(room, -0.4, 0, 0, ROOM.height, 0, ROOM.size, wallMat, { cast: false, noCheck: true });
 const trim = H.phys("#fbfaf7", { roughness: 0.35, clearcoat: 0.3 });
@@ -502,6 +575,7 @@ function render(t) {
 }
 window.render = render; window.DURATION = D.duration; window.STILLS = D.stills || [];
 render(0);
+};
 </script>
 </body>
 </html>
