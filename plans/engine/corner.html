@@ -531,21 +531,32 @@ function sliderX(t) {
 }
 
 const tmp = new THREE.Vector3();
+// cinematic post-processing (ambient occlusion, bloom, depth of field); a design can tune it with `post: {...}` or turn it off with `post: false`
+const POST = D.post === false ? null : new THREE.CinematicPost(renderer, 1080, 1920);
+if (POST && D.post) Object.assign(POST.opts, D.post);
+API.post = POST;
+const focusTarget = new THREE.Vector3();
+function draw(scissorX) {
+  if (POST) return POST.render(scene, camera, scissorX);
+  if (scissorX !== undefined) { renderer.setScissorTest(true); renderer.setScissor(0, 0, Math.round(scissorX), 1920); }
+  renderer.render(scene, camera); renderer.setScissorTest(false);
+}
 function render(t) {
   const [az, el, r, tx, ty, tz] = camState(t);
   const A = az * Math.PI / 180, E = el * Math.PI / 180;
   camera.position.set(tx + r * Math.cos(E) * Math.sin(A), ty + r * Math.sin(E), tz + r * Math.cos(E) * Math.cos(A));
   camera.lookAt(tx, ty, tz);
+  focusTarget.set(tx, ty, tz);
+  if (POST) POST.opts.focus = camera.position.distanceTo(focusTarget);   // auto-focus on what the camera looks at
   if (D.camHook) D.camHook(t, camera, API);   // roll, focal length changes ...
   camera.updateMatrixWorld();
 
   const sx = sliderX(t);
   applyState(t);
-  renderer.setScissorTest(false); renderer.render(scene, camera);
+  draw();
   if (sx !== null && sx > 0) {
     applyState(D.beforeAt || 0.5);
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, Math.round(sx), 1920);
-    renderer.render(scene, camera); renderer.setScissorTest(false);
+    draw(sx);
     applyState(t);
   }
 

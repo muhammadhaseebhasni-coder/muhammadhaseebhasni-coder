@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="brand.css"><script src="mark.svg.js"></script>
+<style>
+  body { width: 1080px; height: 1080px; }
+  .bg { width: 1080px; height: 1080px; background: radial-gradient(circle at 50% 42%, #1e5143 0%, #0f2e26 62%, #0a211b 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+  .ring { position: absolute; inset: 40px; border-radius: 50%; border: 6px solid rgba(217,178,90,.55); }
+  .ring2 { position: absolute; inset: 62px; border-radius: 50%; border: 2px solid rgba(217,178,90,.35); }
+  .name { font-family: Cinzel; font-weight: 700; font-size: 132px; letter-spacing: 10px; line-height: 1; margin-top: 6px; }
+  .sub { font-family: Cinzel; font-size: 50px; letter-spacing: 22px; color: #f6eedc; margin-top: 14px; padding-left: 22px; }
+  .ur { font-family: Nastaliq; font-size: 50px; color: #f3d98e; direction: rtl; margin-top: 26px; line-height: 1.6; }
+</style></head><body>
+<div class="bg"><div class="ring"></div><div class="ring2"></div>
+  <div id="m"></div>
+  <div class="name gold" id="n1">KONA</div>
+  <div class="sub" id="n2">MAKEOVER</div>
+  <div class="ur" id="n3">کونا میک اوور</div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById("m").innerHTML = MARK(400);
+  if (q.get("n1")) document.getElementById("n1").textContent = q.get("n1");
+  if (q.get("n2")) document.getElementById("n2").textContent = q.get("n2");
+  if (q.get("n3")) document.getElementById("n3").textContent = q.get("n3");
+</script></body></html>

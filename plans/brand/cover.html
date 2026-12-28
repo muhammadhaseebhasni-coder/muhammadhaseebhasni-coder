@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="brand.css"><script src="mark.svg.js"></script>
+<style>
+  body { width: 1640px; height: 856px; overflow: hidden; }
+  .bg { position: absolute; inset: 0; background: linear-gradient(110deg, #0a211b 0%, #0f2e26 45%, #143a30 100%); }
+  .stars { position: absolute; inset: 0; opacity: .10; background-image: radial-gradient(#e2b856 1.5px, transparent 1.6px); background-size: 34px 34px; }
+  .cards { position: absolute; right: 70px; top: 50%; transform: translateY(-50%); width: 720px; height: 700px; }
+  .card { position: absolute; width: 300px; height: 533px; border-radius: 22px; overflow: hidden; border: 4px solid #d9b25a; box-shadow: 0 30px 60px rgba(0,0,0,.55); background-size: cover; background-position: center 75%; }
+  .card span { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-family: Cinzel; font-weight: 700; font-size: 20px; letter-spacing: 3px; color: #0a211b;
+    background: linear-gradient(180deg, #fff1c2, #d9b25a); padding: 6px 16px; border-radius: 30px; white-space: nowrap; }
+  .c1 span { left: 22px; transform: none; } .c3 span { left: auto; right: 22px; transform: none; }
+  .c1 { left: 0; top: 110px; transform: rotate(-8deg); background-image: url(shots/corner-computer-desk/f27.3.png); }
+  .c3 { right: 0; top: 110px; transform: rotate(8deg); background-image: url(shots/corner-bookshelf/f29.2.png); }
+  .c2 { left: 210px; top: 60px; z-index: 2; width: 320px; height: 569px; background-image: url(shots/corner-namaz/f30.5.png); }
+  .txt { position: absolute; left: 200px; top: 50%; transform: translateY(-50%); width: 640px; display: flex; flex-direction: column; align-items: flex-start; }
+  .row { display: flex; align-items: center; gap: 26px; }
+  .name { font-family: Cinzel; font-weight: 700; font-size: 104px; letter-spacing: 8px; line-height: .95; }
+  .sub { font-family: Cinzel; font-size: 40px; letter-spacing: 17px; color: #f6eedc; margin-top: 10px; }
+  .ur { font-family: Nastaliq; font-size: 50px; color: #f3d98e; direction: rtl; margin-top: 30px; line-height: 2.1; }
+  .en { white-space: nowrap; font-family: Cinzel; font-size: 21px; letter-spacing: 4px; color: #f6eedc; opacity: .85; margin-top: 8px; }
+  .pill { margin-top: 30px; font-family: Cinzel; font-weight: 700; font-size: 24px; letter-spacing: 3px; color: #0a211b; background: linear-gradient(180deg, #fff1c2, #d9b25a); padding: 12px 30px; border-radius: 40px; }
+</style></head><body>
+<div class="bg"></div><div class="stars"></div>
+<div class="cards">
+  <div class="card c1"><span>DESK</span></div>
+  <div class="card c3"><span>BOOKS</span></div>
+  <div class="card c2"><span>NAMAZ CORNER</span></div>
+</div>
+<div class="txt">
+  <div class="row"><div id="m"></div><div><div class="name gold">KONA</div><div class="sub">MAKEOVER</div></div></div>
+  <div class="ur">ہر کونے کو نیا روپ</div>
+  <div class="en">3D corner makeover ideas</div>
+  <div class="pill">NEW VIDEO EVERY WEEK</div>
+</div>
+<script>document.getElementById("m").innerHTML = MARK(190);</script>
+</body></html>

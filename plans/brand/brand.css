@@ -1,0 +1,6 @@
+@font-face { font-family: Cinzel; src: url(../engine/vendor/fonts/Cinzel.ttf); }
+@font-face { font-family: Nastaliq; src: url(../engine/vendor/fonts/NotoNastaliqUrdu.ttf); }
+:root { --em: #163f33; --em2: #0d2a22; --gold: #d9b25a; --gold2: #f3d98e; --cream: #f6eedc; }
+* { margin: 0; box-sizing: border-box; }
+body { background: transparent; }
+.gold { background: linear-gradient(180deg, #fff1c2 0%, #e6c06a 45%, #b7832d 100%); -webkit-background-clip: text; color: transparent; }

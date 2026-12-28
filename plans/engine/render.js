@@ -17,7 +17,7 @@ const FPS = 30;
 (async () => {
   const isCorner = fs.existsSync(path.join(dir, "corner.js"));
   const tpl = fs.readFileSync(path.join(__dirname, isCorner ? "corner.html" : is3d ? "3d.html" : "plan.html"), "utf8");
-  const html = tpl.replace("/*THREE*/", () => fs.readFileSync(path.join(__dirname, "vendor", "three.min.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "vendor", "GLTFLoader.js"), "utf8"))
+  const html = tpl.replace("/*THREE*/", () => fs.readFileSync(path.join(__dirname, "vendor", "three.min.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "vendor", "GLTFLoader.js"), "utf8") + "\n" + fs.readFileSync(path.join(__dirname, "post.js"), "utf8"))
     .replace(isCorner ? "/*DESIGN*/" : "/*PLAN*/", () => fs.readFileSync(path.join(dir, isCorner ? "corner.js" : "plan.js"), "utf8"));
   // web fonts in engine/vendor/fonts are embedded so canvases and overlays can use them (family = file name without extension)
   const fontDir = path.join(__dirname, "vendor", "fonts");
@@ -56,6 +56,8 @@ const FPS = 30;
   const pv = process.argv.find(a => a.startsWith("--preview="));
   if (pv) {
     const [out, ts] = pv.slice(10).split(":"); fs.mkdirSync(out, { recursive: true });
+    // --clean hides titles, captions and tags (for thumbnails / page covers)
+    if (process.argv.includes("--clean")) await page.addStyleTag({ content: "#ov, #ov * { display: none !important; }" });
     for (const t of ts.split(",").map(Number)) { await page.evaluate(t => window.render(t), t); await page.screenshot({ path: path.join(out, `f${t}.png`) }); }
     await browser.close(); console.log("preview:", out); return;
   }
