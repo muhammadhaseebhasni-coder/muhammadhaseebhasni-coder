@@ -294,7 +294,7 @@ const ROOM = Object.assign({ wall: "#ECE7E0", size: 16, height: 11 }, D.room || 
 const room = new THREE.Group(); scene.add(room);
 H.curObj = "room";
 const floorC = document.createElement("canvas"); floorC.width = floorC.height = 1024;
-(function drawFloor(g, w, h) {
+(ROOM.floorDraw ? (g, w, h) => ROOM.floorDraw(g, w, h, rand) : function drawFloor(g, w, h) {
   const rows = 10, rh = h / rows;
   for (let r = 0; r < rows; r++) {
     let x = -rand() * 500;
@@ -308,8 +308,9 @@ const floorC = document.createElement("canvas"); floorC.width = floorC.height = 
     }
   }
 })(floorC.getContext("2d"), 1024, 1024);
-const floorMap = new THREE.CanvasTexture(floorC); floorMap.encoding = THREE.sRGBEncoding; floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping; floorMap.repeat.set(2.4, 2.4); floorMap.anisotropy = 8;
-const floorBump = new THREE.CanvasTexture(floorC); floorBump.wrapS = floorBump.wrapT = THREE.RepeatWrapping; floorBump.repeat.set(2.4, 2.4);
+const FREP = ROOM.floorRepeat || 2.4;
+const floorMap = new THREE.CanvasTexture(floorC); floorMap.encoding = THREE.sRGBEncoding; floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping; floorMap.repeat.set(FREP, FREP); floorMap.anisotropy = 8;
+const floorBump = new THREE.CanvasTexture(floorC); floorBump.wrapS = floorBump.wrapT = THREE.RepeatWrapping; floorBump.repeat.set(FREP, FREP);
 const floorMat = track(new THREE.MeshPhysicalMaterial({ map: floorMap, bumpMap: floorBump, bumpScale: 0.003, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.3 }));
 H.box(room, -0.4, ROOM.size, -0.2, 0, -0.4, ROOM.size, floorMat, { cast: false, noCheck: true });
 const plaster = noiseTex(512, "#808080", 70, 9000); plaster.repeat.set(3, 3);

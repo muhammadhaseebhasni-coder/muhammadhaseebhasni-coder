@@ -26,7 +26,7 @@ Each folder has:
 |---|---|
 | `corner-computer-desk/` | 6' × 6' corner: wood slat wall, L-shape desk, drawers, floating shelves with LED, wall cubbies, monitor + PC, chair, decor |
 | `corner-bookshelf/` | 6' × 6' reading corner: sage green wall, floor-to-ceiling L-shape bookshelf with cabinets + LED strips, books, plants, decor, reading chair, side table, floor lamp, round rug |
-| `corner-namaz/` | 6' × 6' namaz corner (cinematic cut): emerald wall, fluted oak panel, brass mihrab arch with gold calligraphy, Quran shelf, jaa-e-namaz, gaddi, chowki with bakhoor, hanging lantern, plant; Urdu captions |
+| `corner-namaz/` | 6' × 6' namaz corner (cinematic cut): emerald wall, fluted oak panel, brass mihrab arch with gold calligraphy (Bismillah, Ayat ul Kursi medallion, Kalima), arched walnut bookcase with hadith set and Quran, Persian carpet + jaa-e-namaz, herringbone floor, gaddi, chowki with bakhoor, hanging lantern, plant; Urdu captions |
 
 Each corner folder has `corner.js` (items, timing, camera), `voiceover.json`, stills (`before.png`, `after-day.png`, `after-night.png`, `slider.png`),
 `video.mp4` and `video-voiceover.mp4`. Render with `node plans/engine/render.js plans/<corner-folder>` (the engine is `engine/corner.html`).

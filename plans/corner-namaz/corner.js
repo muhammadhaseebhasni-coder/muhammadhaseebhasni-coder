@@ -38,20 +38,125 @@
     for (let i = 0; i <= k * 2; i++) { const a = i * Math.PI / k, rr = i % 2 ? r * 0.55 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     c.closePath();
   }
-  const callig = H.textTex(800, 1040, (c, w, h) => {
+  // ring of text (keeps Arabic letters joined): text is drawn on a strip, then wrapped slice by slice around a circle
+  function ringText(c, text, cx, cy, R, size, font, fill) {
+    const m = document.createElement("canvas").getContext("2d"); m.font = `${size}px ${font}`;
+    const W = Math.ceil(m.measureText(text).width) + 8, Hs = Math.ceil(size * 1.7);
+    const st = document.createElement("canvas"); st.width = W; st.height = Hs;
+    const s = st.getContext("2d"); s.font = `${size}px ${font}`; s.direction = "rtl"; s.textAlign = "center"; s.textBaseline = "middle"; s.fillStyle = fill(s, Hs);
+    s.fillText(text, W / 2, Hs * 0.52);
+    for (let x = 0; x < W; x += 2) {
+      c.save(); c.translate(cx, cy); c.rotate((x - W / 2) / R); c.drawImage(st, x, 0, 2.6, Hs, -1.3, -R - Hs / 2, 2.6, Hs); c.restore();
+    }
+  }
+  const KURSI = "الله لا إله إلا هو الحي القيوم لا تأخذه سنة ولا نوم له ما في السماوات وما في الأرض من ذا الذي يشفع عنده إلا بإذنه يعلم ما بين أيديهم وما خلفهم ولا يحيطون بشيء من علمه إلا بما شاء وسع كرسيه السماوات والأرض ولا يئوده حفظهما وهو العلي العظيم";
+  // calligraphy panel for the mihrab: Bismillah, a medallion with Ayat ul Kursi in two rings around "Allah", and the Kalima
+  const CW = 1024, CH = 2240, PX = CH / 4.6;      // plane is 2.1' x 4.6' (y 2.3 .. 6.9)
+  const callig = H.textTex(CW, CH, (c, w, h) => {
     c.clearRect(0, 0, w, h);
-    c.fillStyle = goldGrad(c, h); c.strokeStyle = goldGrad(c, h);
-    star(c, w / 2, 120, 46); c.lineWidth = 5; c.stroke();
-    star(c, w / 2, 120, 22); c.fill();
-    c.lineWidth = 7; c.beginPath(); c.arc(w / 2, 470, 250, 0, Math.PI * 2); c.stroke();
-    c.lineWidth = 3; c.beginPath(); c.arc(w / 2, 470, 228, 0, Math.PI * 2); c.stroke();
-    for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; c.beginPath(); c.arc(w / 2 + Math.cos(a) * 270, 470 + Math.sin(a) * 270, 7, 0, Math.PI * 2); c.fill(); }
-    c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "rtl";
-    c.font = '700 300px "Amiri-Bold"'; c.fillText("الله", w / 2, 450);
-    c.font = '700 92px "Amiri-Bold"'; c.fillText("بسم الله الرحمن الرحيم", w / 2, 860);
-    c.lineWidth = 4; c.beginPath(); c.moveTo(150, 960); c.lineTo(650, 960); c.stroke();
-    star(c, w / 2, 960, 16); c.fill();
+    const gold = (cc, hh) => { const g = cc.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, "#fff3c4"); g.addColorStop(0.5, "#e9c063"); g.addColorStop(1, "#b07a22"); return g; };
+    // faint geometric lattice, clipped to the inner arch
+    c.save(); c.beginPath();
+    archPoints(AW - AT - 0.03, AYS, APEX - AT * 1.1 - 0.03, 2.3, 120).forEach((p, i) => { const X = w / 2 + p.x * PX, Y = (6.9 - p.y) * PX; i ? c.lineTo(X, Y) : c.moveTo(X, Y); });
+    c.lineTo(w / 2 + (AW - AT - 0.03) * PX, h); c.lineTo(w / 2 - (AW - AT - 0.03) * PX, h); c.closePath(); c.clip();
+    c.strokeStyle = "rgba(233,192,99,.16)"; c.lineWidth = 2;
+    for (let y = 0; y < h + 128; y += 128) for (let x = 0; x < w + 128; x += 128) { star(c, x, y, 52); c.stroke(); c.beginPath(); c.arc(x + 64, y + 64, 18, 0, Math.PI * 2); c.stroke(); }
+    c.restore();
+    c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 6; c.shadowOffsetY = 3;
+    c.fillStyle = gold(c, h); c.strokeStyle = gold(c, h); c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "rtl";
+    // Bismillah
+    c.font = '120px "ArefRuqaa-Bold"'; c.fillText("بسم الله الرحمن الرحيم", w / 2, 255);
+    star(c, w / 2, 120, 26); c.fill();
+    // medallion
+    const cx = w / 2, cy = 1000;
+    c.lineWidth = 6; c.beginPath(); c.arc(cx, cy, 478, 0, Math.PI * 2); c.stroke();
+    c.lineWidth = 2.5; c.beginPath(); c.arc(cx, cy, 462, 0, Math.PI * 2); c.stroke();
+    for (let i = 0; i < 48; i++) { const a = i * Math.PI / 24; c.beginPath(); c.arc(cx + Math.cos(a) * 496, cy + Math.sin(a) * 496, i % 2 ? 5 : 9, 0, Math.PI * 2); c.fill(); }
+    c.lineWidth = 2.5; c.beginPath(); c.arc(cx, cy, 382, 0, Math.PI * 2); c.stroke();
+    c.lineWidth = 5; c.beginPath(); c.arc(cx, cy, 300, 0, Math.PI * 2); c.stroke();
+    // split Ayat ul Kursi over two rings so both use the same letter size
+    const R1 = 422, R2 = 341, words = KURSI.split(" "), m = c.measureText.bind(c);
+    c.font = '100px "Amiri-Bold"'; const total = m(KURSI).width, size = 100 * 2 * Math.PI * (R1 + R2) * 0.965 / total;
+    c.font = `${size}px "Amiri-Bold"`;
+    let k = 1; while (k < words.length && m(words.slice(0, k + 1).join(" ")).width < 2 * Math.PI * R1 * 0.965) k++;
+    c.shadowColor = "rgba(0,0,0,0)";
+    ringText(c, words.slice(0, k).join(" "), cx, cy, R1, size, '"Amiri-Bold"', gold);
+    ringText(c, words.slice(k).join(" "), cx, cy, R2, size * Math.min(1, 2 * Math.PI * R2 * 0.965 / (m(words.slice(k).join(" ")).width || 1)), '"Amiri-Bold"', gold);
+    c.shadowColor = "rgba(0,0,0,.35)";
+    star(c, cx, cy, 285, 8); c.globalAlpha = 0.18; c.fill(); c.globalAlpha = 1;
+    c.font = '290px "ArefRuqaa-Bold"'; c.fillText("الله", cx, cy - 20);
+    // Kalima
+    c.font = '116px "ArefRuqaa-Bold"'; c.fillText("لا إله إلا الله", w / 2, 1640); c.fillText("محمد رسول الله", w / 2, 1830);
+    c.lineWidth = 4; c.beginPath(); c.moveTo(180, 1960); c.lineTo(844, 1960); c.stroke(); star(c, w / 2, 1960, 18); c.fill();
+    for (let i = -2; i <= 2; i++) if (i) { c.beginPath(); c.arc(w / 2 + i * 110, 1960, 7, 0, Math.PI * 2); c.fill(); }
   });
+  // spine for a multi-volume hadith set (title in gold, volume number below)
+  const AR_NUM = "٠١٢٣٤٥٦٧٨٩";
+  function spineMat(color, lines, vol) {
+    const tx = H.textTex(96, 640, (c, w, h) => {
+      c.fillStyle = color; c.fillRect(0, 0, w, h);
+      c.fillStyle = "rgba(255,255,255,.07)"; c.fillRect(0, 0, w * 0.22, h); c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(w * 0.82, 0, w * 0.18, h);
+      c.fillStyle = "#d9b25a"; [26, 40, h - 46, h - 32].forEach(y => c.fillRect(6, y, w - 12, 5));
+      c.strokeStyle = "#d9b25a"; c.lineWidth = 3; c.strokeRect(10, 90, w - 20, 200);
+      c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "rtl"; c.fillStyle = "#f0cf7a";
+      lines.forEach((t, i) => { c.font = `${i ? 24 : 26}px "Amiri-Bold"`; c.fillText(t, w / 2, 145 + i * 80); });
+      c.beginPath(); c.arc(w / 2, 470, 26, 0, Math.PI * 2); c.stroke(); c.font = '34px "Amiri-Bold"'; c.fillText(AR_NUM[vol], w / 2, 474);
+    });
+    return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.5 });
+  }
+  const carpetTex = H.canvasTex(1024, 1100, (c, w, h) => {      // Persian-style carpet
+    const navy = "#1a2133", red = "#5e221e", cream = "#cdbb94", gold = "#a8833f", teal = "#2a4441";
+    c.fillStyle = navy; c.fillRect(0, 0, w, h);
+    c.fillStyle = cream; c.fillRect(30, 30, w - 60, h - 60); c.fillStyle = red; c.fillRect(46, 46, w - 92, h - 92);
+    // border motifs
+    for (let x = 80; x < w - 60; x += 70) { c.save(); c.translate(x, 72); c.rotate(Math.PI / 4); c.fillStyle = gold; c.fillRect(-13, -13, 26, 26); c.restore(); c.save(); c.translate(x, h - 72); c.rotate(Math.PI / 4); c.fillStyle = gold; c.fillRect(-13, -13, 26, 26); c.restore(); }
+    for (let y = 130; y < h - 100; y += 70) { [72, w - 72].forEach(x => { c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = gold; c.fillRect(-13, -13, 26, 26); c.restore(); }); }
+    c.fillStyle = cream; c.fillRect(100, 100, w - 200, h - 200); c.fillStyle = navy; c.fillRect(112, 112, w - 224, h - 224);
+    // field: small flowers
+    for (let y = 150; y < h - 140; y += 56) for (let x = 150; x < w - 140; x += 56) { c.fillStyle = (x + y) % 112 ? "rgba(168,131,63,.38)" : "rgba(205,187,148,.22)"; c.beginPath(); for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; c.ellipse(x + Math.cos(a) * 7, y + Math.sin(a) * 7, 6, 3, a, 0, Math.PI * 2); } c.fill(); }
+    // corner spandrels
+    [[112, 112, 1, 1], [w - 112, 112, -1, 1], [112, h - 112, 1, -1], [w - 112, h - 112, -1, -1]].forEach(([x, y, sx, sy]) => {
+      c.fillStyle = red; c.beginPath(); c.moveTo(x, y); c.lineTo(x + sx * 230, y); c.quadraticCurveTo(x + sx * 120, y + sy * 120, x, y + sy * 230); c.closePath(); c.fill();
+      c.strokeStyle = gold; c.lineWidth = 5; c.stroke();
+    });
+    // central medallion
+    const cx = w / 2, cy = h / 2;
+    c.fillStyle = red; c.beginPath();
+    for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, r = 250 + 26 * Math.cos(a * 8); c.lineTo(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 1.15); }
+    c.fill(); c.strokeStyle = gold; c.lineWidth = 7; c.stroke();
+    c.fillStyle = cream; c.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, r = 150 + 18 * Math.cos(a * 8); c.lineTo(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 1.15); } c.fill();
+    c.fillStyle = teal; star(c, cx, cy, 95, 8); c.fill(); c.fillStyle = gold; star(c, cx, cy, 45, 8); c.fill();
+    [[0, -1], [0, 1]].forEach(([dx, dy]) => { c.fillStyle = gold; c.beginPath(); c.moveTo(cx - 40, cy + dy * 300); c.lineTo(cx, cy + dy * 380); c.lineTo(cx + 40, cy + dy * 300); c.closePath(); c.fill(); });
+    for (let i = 0; i < 26000; i++) { c.fillStyle = `rgba(${H.rand() < 0.5 ? "0,0,0" : "255,240,220"},${H.rand() * 0.07})`; c.fillRect(H.rand() * w, H.rand() * h, 2, 2); }
+  });
+  const jaliTex = H.canvasTex(256, 256, (c, w) => {               // brass lattice for the cabinet doors
+    c.fillStyle = "#c9a24a"; c.fillRect(0, 0, w, w); c.globalCompositeOperation = "destination-out";
+    for (let y = 0; y <= 2; y++) for (let x = 0; x <= 2; x++) { star(c, x * 128, y * 128, 50); c.fill(); }
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { c.beginPath(); c.arc(x * 128 + 64, y * 128 + 64, 22, 0, Math.PI * 2); c.fill(); }
+    c.globalCompositeOperation = "source-over";
+  }, [2, 3]);
+  const backTex = H.canvasTex(256, 256, (c, w) => {               // bookcase back: deep green with faint gold stars (UV in feet)
+    c.fillStyle = "#1e3f34"; c.fillRect(0, 0, w, w); c.strokeStyle = "rgba(201,162,74,.35)"; c.lineWidth = 3;
+    for (let y = 0; y <= 1; y++) for (let x = 0; x <= 1; x++) { star(c, x * 256, y * 256, 70); c.stroke(); }
+    star(c, 128, 128, 40); c.stroke();
+  }, [1.4, 1.4]);
+  // herringbone walnut floor (pattern period 256 px so the texture tiles)
+  function herringbone(g, w, h) {
+    const W = 32, L = 128, hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    g.fillStyle = "#6b4a30"; g.fillRect(0, 0, w, h);
+    const plank = (x, y, pw, ph, horiz) => {
+      const kx = ((Math.round(x) % 1024) + 1024) % 1024, ky = ((Math.round(y) % 1024) + 1024) % 1024, t = hash(kx, ky);
+      g.fillStyle = `rgb(${Math.round(128 + t * 34)},${Math.round(86 + t * 26)},${Math.round(54 + t * 18)})`; g.fillRect(x, y, pw, ph);
+      for (let i = 0; i < 6; i++) { const u = hash(kx + i, ky - i); g.strokeStyle = `rgba(60,36,18,${0.08 + u * 0.12})`; g.lineWidth = 1 + u;
+        g.beginPath(); if (horiz) { const yy = y + 3 + u * (ph - 6); g.moveTo(x, yy); g.bezierCurveTo(x + pw * 0.3, yy + 2, x + pw * 0.7, yy - 2, x + pw, yy + 1); } else { const xx = x + 3 + u * (pw - 6); g.moveTo(xx, y); g.bezierCurveTo(xx + 2, y + ph * 0.3, xx - 2, y + ph * 0.7, xx + 1, y + ph); } g.stroke(); }
+      g.strokeStyle = "rgba(40,24,12,.75)"; g.lineWidth = 1.5; g.strokeRect(x + 0.5, y + 0.5, pw - 1, ph - 1);
+    };
+    for (let n = -12; n <= 12; n++) for (let k = -40; k <= 40; k++) {
+      const ox = k * W + n * L, oy = k * W - n * L;
+      if (ox < -L - 10 || ox > w + 10 || oy < -L - 10 || oy > h + 10) continue;
+      plank(ox, oy, L, W, true); plank(ox, oy + W, W, L, false);
+    }
+  }
   const pattern = H.canvasTex(512, 512, (c, w) => {      // lantern cut-out pattern (alpha)
     c.fillStyle = "#c9a24a"; c.fillRect(0, 0, w, w);
     c.globalCompositeOperation = "destination-out";
@@ -107,7 +212,7 @@
   let grainCtx = null, capEls = null;
 
   window.CORNER = {
-    room: { wall: "#E4DED3", height: 15 },
+    room: { wall: "#E4DED3", height: 15, floorDraw: herringbone, floorRepeat: 1.0 },
     title: "", subtitle: "", footer: "Concept 3D design · Check your room size before buying",
     endLine1: "NAMAZ CORNER",
     endLine2: "اگلا کونا کون سا بناؤں؟",
@@ -123,7 +228,7 @@
     camera: [
       [0, 40, 9, 24, 3.0, 4.4, 2.4, true], [3.42, 43, 10, 22.5, 3.0, 4.4, 2.4], [7.05, 49, 16, 24, 3.0, 4.7, 2.4, true],
       [7.09, 10, 4, 16, 3.0, 4.2, 0.5, true], [10.45, 17, 7, 14.5, 3.2, 4.6, 0.5], [12.95, 21, 8, 9.5, 3.2, 6.0, 0.3, true],
-      [13.05, 80, 3, 11.5, 0.5, 5.05, 1.8, true], [17.7, 66, 6, 10, 0.5, 5.0, 1.8, true],
+      [13.05, 80, 3, 12.5, 0.5, 4.6, 1.7, true], [17.7, 68, 5, 10.8, 0.5, 4.4, 1.7, true],
       [18.23, 38, 50, 15, 3.0, 0.6, 2.8, true], [21.0, 50, 42, 15.5, 3.2, 0.8, 2.8], [23.5, 57, 33, 16.5, 3.6, 1.0, 2.6, true],
       [23.58, 62, -8, 10.5, 4.7, 6.7, 2.1, true], [25.9, 54, 1, 12.5, 4.8, 6.0, 1.8], [27.8, 47, 8, 20, 3.5, 4.4, 2.2, true],
       [27.85, 44, 10, 23, 3.1, 4.4, 2.4, true], [29.4, 44, 10, 22.5, 3.1, 4.4, 2.4], [33.9, 30, 6, 17.5, 3.0, 4.6, 1.8, true],
@@ -289,12 +394,12 @@
       { id: "callig", at: 10.95, dur: 1.4, tag: { text: "GOLD CALLIGRAPHY", pos: [3.2, 8.15, 0.4], hold: 1.5 }, build(g) {
         obj("arch");
         this.m = H.nightMat(new THREE.MeshStandardMaterial({ map: callig, transparent: true, opacity: 0, metalness: 0.85, roughness: 0.3, emissive: "#ffcc66", emissiveMap: callig, emissiveIntensity: 0.15, depthWrite: false }), 0.15, 1.0);
-        H.plane(g, 2.0, 2.6, this.m, [AX, 5.95, 0.121], [0, 0, 0], { noCheck: true });
+        H.plane(g, 2.1, 4.6, this.m, [AX, 4.6, 0.121], [0, 0, 0], { noCheck: true });
         this.sh = new THREE.Sprite(new THREE.SpriteMaterial({ map: H.glowTex, color: "#fff2c0", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
         this.sh.scale.set(1.3, 1.3, 1); this.sh.userData.noCheck = true; g.add(this.sh);
       }, animate(t, p) {
         this.m.opacity = eo(p);
-        const q = clamp((p - 0.15) / 0.85); this.sh.position.set(AX - 1.1 + 2.2 * q, 6.6 - 1.2 * q, 0.3);
+        const q = clamp((p - 0.15) / 0.85); this.sh.position.set(AX - 1.0 + 2.0 * q, 6.5 - 3.6 * q, 0.3);
         this.sh.material.opacity = q > 0 && q < 1 ? Math.sin(q * Math.PI) * 0.8 : 0;
       } },
       // ---- night glows: arch halo, cove light above the panel ----
@@ -307,17 +412,43 @@
         H.light(AX, 4.5, 1.4, GOLD, 0.9, 8); H.light(AX, 8.2, 1.0, GOLD, 0.5, 6);
       } },
 
-      // ---- 4. floating shelves on the left wall ----
-      { id: "shelf", at: 13.1, dur: 0.7, anim: "drop", tag: { text: "CORNER SHELF", pos: [0.6, 6.55, 1.75], hold: 1.7 }, build(g) {
-        obj("shelf"); const oak = OAK_Z(), br = BRASS();
-        [4.3, 5.6].forEach(y => {
-          H.rbox(g, 0.015, 0.85, y, y + 0.12, 0.5, 2.9, oak, 0.025);
-          [0.62, 2.74].forEach(z => H.box(g, 0.015, 0.6, y - 0.05, y, z, z + 0.04, br));
-          H.box(g, 0.7, 0.76, y - 0.018, y - 0.002, 0.6, 2.8, H.led("#ffd59a", 0.1, 2.4), { cast: false, noCheck: true });
-          H.glowLine(g, [0.8, y - 0.13, 0.7], [0.8, y - 0.13, 2.7], 5, 0.9, GOLD, 0.3);
-          H.glow(g, 0.1, y - 0.6, 1.7, 2.2, GOLD, 0.2);
+      // ---- 4. arched walnut bookcase on the left wall (mihrab-shaped opening, brass jali cabinet below) ----
+      { id: "shelf", at: 13.1, dur: 0.7, anim: "drop", tag: { text: "ARCHED BOOKCASE", pos: [0.9, 8.35, 1.7], hold: 1.7 }, build(g) {
+        obj("shelf"); const wal = WALNUT(), oak = OAK_Z(), br = BRASS();
+        const Z0 = 0.4, Z1 = 3.0, ZC = (Z0 + Z1) / 2, HW = (Z1 - Z0) / 2, HYS = 6.55, HAP = 7.35, HY0 = 2.4, HWI = 1.05;
+        // front face: rectangle with the pointed-arch opening cut out (shape x -> world -z, extruded towards +x)
+        const face = new THREE.Shape(); face.moveTo(-HW, 0); face.lineTo(HW, 0); face.lineTo(HW, 7.6); face.lineTo(-HW, 7.6); face.lineTo(-HW, 0);
+        face.holes = [new THREE.Path(archShape(HWI, HYS, HAP, HY0).getPoints(64))];
+        const fm = new THREE.Mesh(new THREE.ExtrudeGeometry(face, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 48 }), wal);
+        fm.rotation.y = Math.PI / 2; fm.position.set(0.88, 0, ZC); H.mark(fm); g.add(fm);
+        // brass inlay around the opening
+        const ring = archShape(HWI + 0.045, HYS, HAP + 0.05, HY0 - 0.045); ring.holes = [new THREE.Path(archShape(HWI + 0.01, HYS, HAP + 0.01, HY0 - 0.01).getPoints(64))];
+        const rm = new THREE.Mesh(new THREE.ExtrudeGeometry(ring, { depth: 0.012, bevelEnabled: false, curveSegments: 48 }), br);
+        rm.rotation.y = Math.PI / 2; rm.position.set(0.95, 0, ZC); H.mark(rm); g.add(rm);
+        // carcass: sides, back, crown, plinth
+        H.rbox(g, 0.015, 0.88, 0, 7.6, Z0, Z0 + 0.1, wal, 0.015); H.rbox(g, 0.015, 0.88, 0, 7.6, Z1 - 0.1, Z1, wal, 0.015);
+        H.plane(g, Z1 - Z0 - 0.2, 7.5, new THREE.MeshStandardMaterial({ map: (() => { const t = backTex.clone(); t.needsUpdate = true; t.repeat.set(3, 9.4); return t; })(), roughness: 0.8 }), [0.035, 3.85, ZC], [0, Math.PI / 2, 0], { noCheck: true });
+        H.rbox(g, 0.015, 1.06, 7.6, 7.74, Z0 - 0.06, Z1 + 0.06, wal, 0.02); H.rbox(g, 0.015, 1.1, 7.74, 7.8, Z0 - 0.09, Z1 + 0.09, br, 0.01);
+        H.rbox(g, 0.015, 0.99, 7.8, 7.98, Z0 - 0.03, Z1 + 0.03, wal, 0.025);
+        H.rbox(g, 0.94, 1.0, 0, 0.26, Z0, Z1, H.mat("#2a1a0e", { roughness: 0.8 }), 0.01);
+        // shelves inside the arch (tops at 3.12, 4.42, 5.72); the cabinet top is at 2.4
+        [2.28, 3.0, 4.3, 5.6].forEach(y => H.rbox(g, 0.04, 0.88, y, y + 0.12, Z0 + 0.1, Z1 - 0.1, oak, 0.015));
+        // cabinet doors with brass jali
+        const jali = H.mat("#ffffff", { map: jaliTex, transparent: true, alphaTest: 0.5, metalness: 1, roughness: 0.3, color: "#e0bb5a" });
+        [[Z0 + 0.18, ZC - 0.03], [ZC + 0.03, Z1 - 0.18]].forEach(([a, b]) => {
+          H.rbox(g, 0.94, 0.98, 0.42, 2.18, a, b, wal, 0.012);
+          H.plane(g, b - a - 0.16, 1.6, jali, [0.983, 1.3, (a + b) / 2], [0, Math.PI / 2, 0], { noCheck: true });
+          H.plane(g, b - a - 0.16, 1.6, H.mat("#1e3f34", { roughness: 0.7 }), [0.981, 1.3, (a + b) / 2], [0, Math.PI / 2, 0], { noCheck: true });
         });
-        H.light(1.3, 4.9, 1.7, GOLD, 0.6, 5);
+        [ZC - 0.1, ZC + 0.1].forEach(z => H.sph(g, 1.0, 1.3, z, 0.035, br));
+        // warm LEDs under each shelf + a glow at the top of the arch
+        [4.3, 5.6, 3.0].forEach(y => {
+          H.box(g, 0.7, 0.76, y - 0.018, y - 0.002, Z0 + 0.2, Z1 - 0.2, H.led("#ffd59a", 0.1, 2.4), { cast: false, noCheck: true });
+          H.glowLine(g, [0.8, y - 0.13, Z0 + 0.3], [0.8, y - 0.13, Z1 - 0.3], 5, 0.9, GOLD, 0.3);
+          H.glow(g, 0.1, y - 0.6, ZC, 2.0, GOLD, 0.2);
+        });
+        H.light(1.3, 4.9, ZC, GOLD, 0.6, 5); H.light(1.2, 3.4, ZC, GOLD, 0.35, 4);
+        H.contact(g, 0.55, ZC, 1.5, 3.0, 0.5, 0.025);
       } },
       // ---- 5. Quran on a rehal + attar bottle ----
       { id: "quran", at: 14.85, dur: 0.5, anim: "popEach", stagger: 0.3, tag: { text: "QURAN PAK", pos: [0.5, 5.15, 1.35], hold: 1.4 }, build(g) {
@@ -341,29 +472,53 @@
         H.sph(s, 0.13, 0.03, 0, 0.03, BRASS());
         H.cyl(s, 0.21, 0.02, 0, 0.02, 0.14, H.fabric("#c9a24a"), { axis: "x" });
       } },
-      // ---- 7. dua books + brass dome on the top shelf ----
-      { id: "books", at: 16.85, dur: 0.8, anim: "cascade", from: [1.2, 0, 0], tag: { text: "DUA BOOKS", pos: [0.75, 6.4, 1.2], hold: 0.9 }, build(g) {
-        obj("books"); H.books(g, "z", 0.6, 1.85, 5.72, 0.08, 0.62, 0.85, ["#1d4a3a", "#7b1e2b", "#e9d7a8", "#2b3a55", "#c9a24a", "#3f2a1d", "#1f5c4a"]);
-        obj("bookend"); H.box(g, 0.1, 0.55, 5.72, 6.2, 1.9, 1.94, BRASS());
+      // ---- 7. hadith set (Bukhari, Muslim, Riyad us Saliheen) + dua books + brass dome ----
+      { id: "books", at: 16.85, dur: 0.8, anim: "cascade", from: [1.2, 0, 0], tag: { text: "HADITH & DUA BOOKS", pos: [0.9, 4.15, 1.4], hold: 1.0 }, build(g) {
+        obj("books");
+        const pages = H.phys("#efe4c8", { roughness: 0.9 });
+        const sets = [["#16402f", ["صحيح", "البخاري"], 4], ["#6e1724", ["صحيح", "مسلم"], 3], ["#1f2d4a", ["رياض", "الصالحين"], 2]];
+        let z = 0.6;
+        sets.forEach(([col, title, n]) => {
+          const cover = H.phys(col, { roughness: 0.45, clearcoat: 0.3 });
+          for (let v = 1; v <= n; v++) {
+            H.box(g, 0.08, 0.72, 3.12, 3.94, z, z + 0.16, [spineMat(col, title, v), pages, pages, pages, cover, cover]);
+            z += 0.168;
+          }
+          z += 0.02;
+        });
+        obj("bookend"); H.box(g, 0.1, 0.55, 3.12, 3.6, z + 0.01, z + 0.05, BRASS());
+        obj("dates"); { const d = grp(g, 0.45, 3.12, 2.56); H.cyl(d, 0, 0, 0, 0.12, 0.05, BRASS()); H.cyl(d, 0, 0.05, 0, 0.22, 0.12, BRASS(), { rTop: 0.27 });
+          for (let i = 0; i < 9; i++) { const a = i * 2.4; H.sph(d, Math.cos(a) * 0.1 * (i % 3) / 2, 0.18, Math.sin(a) * 0.1 * (i % 3) / 2, 0.06, H.phys("#4a2412", { roughness: 0.35, clearcoat: 0.6 }), [1, 0.7, 1.6]); } }
+        obj("duabooks"); H.books(g, "z", 0.6, 1.85, 5.72, 0.08, 0.62, 0.78, ["#1d4a3a", "#7b1e2b", "#e9d7a8", "#2b3a55", "#c9a24a", "#3f2a1d", "#1f5c4a"]);
+        obj("bookend2"); H.box(g, 0.1, 0.55, 5.72, 6.2, 1.9, 1.94, BRASS());
         obj("dome"); { const d = grp(g, 0.42, 5.72, 2.45); H.cyl(d, 0, 0, 0, 0.17, 0.2, BRASS()); H.sph(d, 0, 0.2, 0, 0.17, BRASS(), [1, 1.15, 1]); H.cyl(d, 0, 0.38, 0, 0.012, 0.14, BRASS()); H.sph(d, 0, 0.54, 0, 0.025, BRASS()); }
       } },
 
-      // ---- 8. jaa-e-namaz (unrolls towards the room) ----
-      { id: "rug", at: 18.3, dur: 0.9, tag: { text: "JAA-E-NAMAZ", pos: [3.2, 0.45, 3.4], hold: 1.4 }, build(g) {
+      // ---- 8a. Persian carpet (rolls out across the floor) ----
+      { id: "carpet", at: 18.25, dur: 0.8, build(g) {
+        obj("carpet");
+        const side = H.fabric("#1c2742"), top = H.phys("#c4bab0", { map: carpetTex, roughness: 1, sheen: 0.3, sheenRoughness: 0.8, sheenColor: new THREE.Color("#5a4a6a") });
+        H.box(g, 1.15, 5.95, 0, 0.022, 0.5, 5.7, [side, side, top, side, side, side], { cast: false, noCheck: true });
+        const fringe = H.canvasTex(512, 32, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = "#efe3c4"; for (let x = 0; x < w; x += 6) c.fillRect(x, 0, 3, h - (x % 4) * 3); });
+        const fm = H.mat("#ffffff", { map: fringe, transparent: true, alphaTest: 0.4, roughness: 1 });
+        H.plane(g, 4.8, 0.2, fm, [3.55, 0.012, 5.8], [-Math.PI / 2, 0, 0], { noCheck: true });
+      }, animate(t, p, h) { const k = Math.max(eo(p), 0.001); h.scale.set(k, 1, 1); h.position.x = 1.15 * (1 - k); } },
+      // ---- 8b. jaa-e-namaz on top (unrolls towards the room) ----
+      { id: "rug", at: 18.75, dur: 0.9, tag: { text: "JAA-E-NAMAZ", pos: [3.2, 0.45, 3.4], hold: 1.4 }, build(g) {
         obj("rug");
         const side = H.fabric("#6b1a25"), top = H.phys("#d2c8c8", { map: rugTex, roughness: 1, sheen: 0.2, sheenRoughness: 0.9, sheenColor: new THREE.Color("#6a3038") });
-        H.box(g, 2.05, 4.35, 0, 0.03, 0.65, 4.65, [side, side, top, side, side, side], { cast: false });
+        H.box(g, 2.05, 4.35, 0.022, 0.05, 0.65, 4.65, [side, side, top, side, side, side], { cast: false });
         const fringe = H.canvasTex(256, 32, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = "#efe3c4"; for (let x = 0; x < w; x += 5) c.fillRect(x, 0, 2.5, h - (x % 3) * 3); });
-        H.plane(g, 2.2, 0.16, H.mat("#ffffff", { map: fringe, transparent: true, alphaTest: 0.4, roughness: 1 }), [3.2, 0.012, 4.73], [-Math.PI / 2, 0, 0], { noCheck: true });
+        H.plane(g, 2.2, 0.16, H.mat("#ffffff", { map: fringe, transparent: true, alphaTest: 0.4, roughness: 1 }), [3.2, 0.034, 4.73], [-Math.PI / 2, 0, 0], { noCheck: true });
       }, animate(t, p, h) { const k = Math.max(eo(p), 0.001); h.scale.set(1, 1, k); h.position.z = 0.65 * (1 - k); } },
       // ---- 9. floor gaddi + bolster ----
-      { id: "gaddi", at: 20.15, dur: 0.6, anim: "drop", tag: { text: "GADDI", pos: [1.25, 1.15, 3.2], hold: 1.3 }, build(g) {
+      { id: "gaddi", at: 20.15, dur: 0.6, anim: "drop", tag: { text: "GADDI", pos: [1.25, 1.15, 4.05], hold: 1.3 }, build(g) {
         obj("gaddi");
-        H.rbox(g, 0.48, 2.0, 0, 0.42, 2.3, 4.1, H.fabric("#C8A35E"), 0.16);
-        [[0.86, 2.75], [1.62, 2.75], [0.86, 3.65], [1.62, 3.65], [1.24, 3.2]].forEach(([x, z]) => H.sph(g, x, 0.41, z, 0.03, H.fabric("#8f6f35")));
-        H.cyl(g, 0.24, 0.2, 3.2, 0.2, 1.7, H.fabric("#7b1e2b"), { axis: "z" });
-        [2.34, 4.06].forEach(z => H.cyl(g, 0.24, 0.2, z, 0.12, 0.02, BRASS(), { axis: "z" }));
-        H.contact(g, 1.15, 3.2, 2.4, 2.4, 0.45);
+        H.rbox(g, 0.48, 2.0, 0, 0.42, 3.15, 4.95, H.fabric("#C8A35E"), 0.16);
+        [[0.86, 3.6], [1.62, 3.6], [0.86, 4.5], [1.62, 4.5], [1.24, 4.05]].forEach(([x, z]) => H.sph(g, x, 0.41, z, 0.03, H.fabric("#8f6f35")));
+        H.cyl(g, 0.24, 0.2, 4.05, 0.2, 1.7, H.fabric("#7b1e2b"), { axis: "z" });
+        [3.19, 4.91].forEach(z => H.cyl(g, 0.24, 0.2, z, 0.12, 0.02, BRASS(), { axis: "z" }));
+        H.contact(g, 1.15, 4.05, 2.4, 2.4, 0.45, 0.025);
       } },
       // ---- 10. low wooden chowki with tray + bakhoor (smoke) ----
       { id: "chowki", at: 21.95, dur: 0.7, tag: { text: "CHOWKI", pos: [5.1, 1.85, 2.0], hold: 1.0 }, build(g) {
@@ -377,7 +532,7 @@
         H.glow(g, 5.18, 1.3, 1.88, 0.5, "#ff9a4a", 0.7);
         obj("attar2"); H.cyl(g, 4.92, 1.08, 2.1, 0.05, 0.14, H.phys("#2f6b62", { roughness: 0.1, transparent: true, opacity: 0.85, clearcoat: 1 }), { rTop: 0.035 });
         H.cyl(g, 4.92, 1.22, 2.1, 0.02, 0.06, BRASS());
-        H.contact(g, 5.07, 1.95, 1.5, 1.5, 0.45);
+        H.contact(g, 5.07, 1.95, 1.5, 1.5, 0.45, 0.025);
         this.smoke = [];
         for (let i = 0; i < 18; i++) {
           const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: H.aoTex, color: "#d9d4cc", transparent: true, depthWrite: false, opacity: 0 }));
