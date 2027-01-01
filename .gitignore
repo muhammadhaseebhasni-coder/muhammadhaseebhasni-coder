@@ -3,3 +3,4 @@ plans/engine/vendor/assets/
 plans/*/_part-*.mp4
 plans/*/_mix.wav
 plans/*/_stem-*.wav
+__pycache__/
