@@ -238,8 +238,28 @@ def fx_beads():
     return out
 
 
+def fx_pour(d=1.6):
+    """tea being poured: bubbling band-passed noise with a gurgle"""
+    t = tt(d)
+    x = butter(noise(d), "band", (500, 3200)) * (0.55 + 0.45 * np.sin(2 * np.pi * (7 + 3 * np.sin(t * 5)) * t) ** 2)
+    for k in range(int(d * 14)):
+        a = int(rng.random() * (d - 0.06) * SR); b = tt(0.04); f = 500 + rng.random() * 900
+        x[a:a + len(b)] += np.sin(2 * np.pi * f * (1 + b * 8) * b) * np.exp(-b * 90) * 0.5
+    return x * np.minimum(t / 0.12, 1) * np.minimum((d - t) / 0.35, 1) * 0.3
+
+
+def fx_roll(d=1.0):
+    """castor wheels rolling on a wooden floor"""
+    t = tt(d)
+    x = butter(noise(d), "band", (60, 400)) * 0.5 * (0.7 + 0.3 * np.sin(2 * np.pi * 11 * t))
+    for k in range(int(d * 9)):
+        a = int((k / 9 + rng.random() * 0.02) * SR); b = tt(0.02)
+        if a + len(b) < len(x): x[a:a + len(b)] += butter(noise(0.02), "band", (800, 2500)) * np.exp(-b * 200) * 0.25
+    return x * np.minimum(t / 0.1, 1) * np.minimum((d - t) / 0.25, 1) * 0.6
+
+
 SFX = {
-    "airbed": lambda e: fx_airbed(*(e or [])), "clink": lambda e: fx_clink(*(e or [])), "chain": lambda e: fx_chain(*(e or [])),
+    "airbed": lambda e: fx_airbed(*(e or [])), "pour": lambda e: fx_pour(*(e or [])), "roll": lambda e: fx_roll(*(e or [])), "clink": lambda e: fx_clink(*(e or [])), "chain": lambda e: fx_chain(*(e or [])),
     "rustle": lambda e: fx_rustle(*(e or [])), "beads": lambda e: fx_beads(),
     "whoosh": lambda e: fx_whoosh(*(e or [])),
     "revwhoosh": lambda e: fx_whoosh((e or [0.55])[0], 400, 5000, rising=True),

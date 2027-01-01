@@ -164,8 +164,10 @@ const H = {
   model(g, name, x, y, z, o = {}) {
     const src = H.models[name]; if (!src) { console.warn("missing model", name); return null; }
     const m = src.clone(true), holder = new THREE.Group();
+    // `only`: keep just the meshes whose name contains one of these strings (one piece of a multi-object set)
+    if (o.only) { const drop = []; m.traverse(c => { if (c.isMesh && !o.only.some(k => c.name.includes(k))) drop.push(c); }); drop.forEach(c => c.parent.remove(c)); }
     let s = (o.scale || 1) * 3.28084;
-    const b0 = new THREE.Box3().setFromObject(src);
+    const b0 = new THREE.Box3().setFromObject(m);
     if (o.height) s = o.height / (b0.max.y - b0.min.y);
     m.scale.setScalar(s); m.position.set(-(b0.min.x + b0.max.x) / 2 * s, -b0.min.y * s, -(b0.min.z + b0.max.z) / 2 * s);
     holder.add(m); holder.position.set(x, y, z); holder.rotation.y = o.rotY || 0;
@@ -552,12 +554,14 @@ function render(t) {
   camera.updateMatrixWorld();
 
   const sx = sliderX(t);
-  applyState(t);
+  // `stateTime(t)`: which moment of the build to show (e.g. the finished corner as a hook before the story starts)
+  const st = D.stateTime ? D.stateTime(t) : t;
+  applyState(st);
   draw();
   if (sx !== null && sx > 0) {
     applyState(D.beforeAt || 0.5);
     draw(sx);
-    applyState(t);
+    applyState(st);
   }
 
   const pill = (D.pills || []).find(([a, b]) => t >= a && t < b);
