@@ -248,9 +248,9 @@
       // ---- 1. oak slat panel on the back wall ----
       { id: "panel", at: 15.55, dur: 1.7, anim: "sweep", tag: { text: "WOODEN SLAT PANEL", pos: [3.3, 9.0, 0.3], hold: 1.4 }, build(g) {
         obj("panel"); const oak = OAK(), wal = WALNUT();
-        H.box(g, 1.2, 5.4, 0, 8.6, 0.015, 0.04, H.mat("#2a1a10", { roughness: 0.9 }), { cast: false });
         H.rbox(g, 1.2, 5.4, 0, 0.3, 0.015, 0.11, wal, 0.015);
         for (let x = 1.25; x + 0.15 <= 5.36; x += 0.2) H.rbox(g, x, x + 0.15, 0.3, 8.45, 0.04, 0.1, oak, 0.03);
+        H.box(g, 1.2, 5.4, 0, 8.6, 0.015, 0.04, H.mat("#4a2e1a", { roughness: 0.9 }), { cast: false });   // dark backing goes in last
         H.rbox(g, 1.15, 5.45, 8.45, 8.6, 0.015, 0.14, wal, 0.02);
       } },
 
